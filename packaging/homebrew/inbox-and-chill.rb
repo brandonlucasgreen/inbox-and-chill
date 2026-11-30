@@ -4,8 +4,8 @@
 #
 # Edit this file, never the copy in the tap.
 cask "inbox-and-chill" do
-  version "1.1.0"
-  sha256 "3c749e084555725e20bddf8fa2e8a2834d16b0ec864879b9994269bf8aa05c6a"
+  version "1.1.1"
+  sha256 "eb6499867ee61f320ab096c6f95c6ba10e07def3e31a9c2e4d5e59bf1ea2e275"
 
   # The DMG's filename carries no version, so the *asset* link is stable across
   # releases; the tag in the path still pins this cask to the release it names,

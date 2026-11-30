@@ -3,6 +3,16 @@
     <channel>
         <title>Inbox &amp; Chill</title>
         <item>
+            <title>1.1.1</title>
+            <pubDate>Sun, 29 Nov 2026 21:56:29 -0500</pubDate>
+            <link>https://github.com/brandonlucasgreen/inbox-and-chill</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/brandonlucasgreen/inbox-and-chill/releases</sparkle:fullReleaseNotesLink>
+            <sparkle:version>15</sparkle:version>
+            <sparkle:shortVersionString>1.1.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/brandonlucasgreen/inbox-and-chill/releases/download/v1.1.1/InboxAndChill.zip" length="6200476" type="application/octet-stream" sparkle:edSignature="EgMx81KGUua+Wab8W5o3q0HISYbArRO5i+zZBfSgJkiLVieul5u3GkAbwmbJmr5hINBvTGY6XSzmilAOlYeMCA=="/>
+        </item>
+        <item>
             <title>1.1.0</title>
             <pubDate>Mon, 16 Nov 2026 14:06:53 -0500</pubDate>
             <link>https://github.com/brandonlucasgreen/inbox-and-chill</link>
