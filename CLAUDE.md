@@ -461,6 +461,7 @@ the connector 5s later. Two failures have come from this:
 | `github` | REST poll | markDone, remoteTruth | Classic PAT only (OAuth tokens rejected). Paginates; `participating=true` by default. |
 | `gitlab` | REST poll 60s | markDone, remoteTruth | **GitLab's To-Do list *is* the queue** (`GET /todos`, `POST /todos/:id/mark_as_done`) — a Linear-class inbox mirror. `api` scope, not `read_api`, or `E` 403s. **Written with no live account** (2026-09-04); the fixtures are GitLab's own documented payloads. See below. |
 | `trello` | REST poll 60s | markDone, remoteTruth | Per-user notification feed (`GET /members/me/notifications?read_filter=unread`, `PUT /notifications/{id}?unread=false`). **Key and token go in an `Authorization: OAuth` header, never the query string** — `String(describing: URLError)` carries the failing URL, so one offline poll with `token=` in it would have written the token to `ProblemLog`. Errors are **plain text**, not JSON. Built with no live account. |
+| `buffer` | GraphQL poll 120s | markDone, remoteTruth, **undoesDone** | Buffer's Engagements API (experimental): unreplied comments + mentions, one org per source, last 30 days. `E` dismisses **team-visibly**; ⌘Z undismisses — the only source with `.undoesDone`. **Schema-verified, no live response yet.** See below. |
 | `slack` | Socket Mode + poll | markDone, remoteTruth, push | User token `xoxp-` required; app-level `xapp-` optional (adds channel mentions). Keyword Watch polls `search.messages` — the only way to see a channel you're not in. Mute Channels drops keyword hits *and* real mentions from named channels (never DMs or emoji saves). |
 | `ntfy` | WebSocket | push | No remote read-state; items die by explicit done. `since=<id>` is exclusive-after. |
 | `jsonPoller` | HTTP poll 120s | remoteTruth | Generic: any URL returning a JSON array, fields mapped via a user-supplied `id=id,title=title,...` string. **`root=data` (or a dotted `root=result.items`) reaches a nested list** — added 2026-09-04 because a survey of nine candidate APIs found none that used the bare array or `items`: Stripe nests under `data`, PagerDuty `incidents`, Jira `issues`, Vercel `deployments`. Every shape failure names the keys the feed really sent. Optional bearer auth header from the Keychain. |
@@ -566,6 +567,38 @@ intended to be publicly accessible" and only the token grants access. And
 the line `GitHubConnector` draws by excluding `comment`, the second is a
 commitment of yours coming due, which is the call Brandon made for overdue
 reminders.
+
+### Buffer, and the first undo that writes through (2026-12-20)
+
+`api.buffer.com` **answers GraphQL introspection with no credentials**, so
+every query `BufferConnector` sends was validated against the live schema
+(graphql-js `validate` + `getVariableValues`) before a key existed. That is
+cheaper and stronger than Trello's junk-credential probe; do it again when
+the API changes. Auth is checked *before* validation, so a junk-key request
+cannot test a query. Verified live: missing and wrong keys both answer
+**401** `UNAUTHENTICATED` (two different messages).
+
+Decisions, all Brandon's: `E` dismisses in Buffer (team-visible, unlike
+Sentry's opt-in resolve), comments + mentions as two toggles, one org per
+source picked by `BufferOrganizationPicker` (also the token check), 30-day
+window, mentions high-signal and comments never, comments fold by post and
+mentions by channel.
+
+Three things that look like oversights and are not:
+
+- **`.undoesDone` is new and opt-in.** Before it, ⌘Z after `E` never wrote
+  anything back for *any* source, so on a `.remoteTruth` source the next
+  poll re-archived the row. Buffer has an exact inverse
+  (`undismissEngagement`), so it declares the capability and `SyncEngine`
+  calls `unmarkDone` for rows whose reason was `user`. Widening it to
+  Trello or Linear is a separate decision. `UndoesDoneTests` was proved by
+  disabling the branch and watching it go red.
+- **The external id is `comment:<id>` / `mention:<id>`.** Buffer's docs say
+  the two id spaces "look alike" and both mutations need the type.
+- **Post labels come from `postsWithEngagements`, never aliased `post(id:)`
+  lookups.** `post` returns `Post!`, so one deleted post would null the
+  whole batched response. The posts call also needs `posts:read`; without
+  it folds fall back to "Post on <channel>" and the source keeps working.
 
 ### A to-do is not a notification (`reminders`, `todoist`, `asana`)
 

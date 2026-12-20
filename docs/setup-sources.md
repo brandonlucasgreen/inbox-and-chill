@@ -127,6 +127,30 @@ high-signal.
 **Not tested against a live account.** Written against Trello's published
 spec, so treat your first hour with it as the real test.
 
+## Buffer
+
+Buffer's Engagements API is the queue: unreplied **comments** on your posts and
+**mentions** of your channels, from the last 30 days, for one Buffer
+organization. Comments fold under the post they're on; mentions fold by
+channel and arrive high-signal.
+
+1. In Buffer, open **Settings → API** and create a key with the
+   **engagements** scopes (read and write). A key keeps the scopes it was made
+   with, so an older key can't read comments; make a new one.
+2. Paste it into the source. The editor lists your organizations, which is
+   also the check that the key works. Pick one.
+
+**`E` dismisses the engagement in Buffer.** Buffer's inbox is shared, so a
+dismissal is your whole team's, and **⌘Z undismisses it**. A reply sent from
+Buffer, or a teammate's dismissal, clears the row here on the next poll.
+
+Two things worth knowing: the API is marked **experimental** by Buffer, and
+your key shares one rate-limit allowance with every other app using it. The
+source polls every two minutes, about 25 requests per 15 minutes.
+
+**Not yet tested against a live response.** Every query was checked against
+Buffer's live schema, but nothing has been read from a real account yet.
+
 ## Asana
 
 Asana's Inbox is not in its API, so this source is **the tasks assigned to

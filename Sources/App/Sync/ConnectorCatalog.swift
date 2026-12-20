@@ -300,6 +300,32 @@ enum ConnectorCatalog {
             sourceNote: "Your Trello **notifications** are this queue — mentions, cards you're added to, due dates. Marking a row done marks it read there too.",
             grouping: .init(noun: "board", defaultOn: true)),
         .init(
+            id: "buffer", displayName: "Buffer",
+            systemImage: "bubble.left.and.bubble.right",
+            fields: [
+                .init(
+                    key: "token", label: "API Key", isSecret: true,
+                    help: ""),
+                .init(
+                    key: "organization", label: "Organization", isSecret: false,
+                    help: ""),
+                .init(
+                    key: "comments", label: "Comments", isSecret: false,
+                    help: "Replies to your posts.",
+                    isToggle: true, defaultOn: true),
+                .init(
+                    key: "mentions", label: "Mentions", isSecret: false,
+                    help: "Posts that tag one of your channels.",
+                    isToggle: true, defaultOn: true),
+            ],
+            setupSteps: [
+                "In Buffer, open Settings → **API** and create a key with the **engagements** scopes.",
+                "Paste it below, then pick the organization to watch.",
+            ],
+            setupURL: "https://publish.buffer.com/settings/api",
+            sourceNote: "Unreplied comments and mentions from the last 30 days. **E** dismisses one in Buffer — for your whole team — and a reply sent from Buffer clears the row here.",
+            grouping: .init(noun: "post", defaultOn: true)),
+        .init(
             id: "slack", displayName: "Slack", systemImage: "number",
             fields: [
                 .init(

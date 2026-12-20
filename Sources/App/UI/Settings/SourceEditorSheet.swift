@@ -378,6 +378,16 @@ struct SourceEditorSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+        } else if descriptor.id == "buffer", field.key == "organization" {
+            // A choice among the key's real organizations — an id nobody
+            // could type — and, like the project pickers, the token check.
+            VStack(alignment: .leading, spacing: 4) {
+                Text(field.label)
+                BufferOrganizationPicker(
+                    value: binding,
+                    typedToken: fieldValues["token"] ?? "",
+                    sourceID: existing?.id)
+            }
         } else if descriptor.id == "reminders", field.key == "lists" {
             // Checkboxes over the real list names instead of a text field: the
             // names have to match what Reminders calls them, and a typo would

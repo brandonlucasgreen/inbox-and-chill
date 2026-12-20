@@ -40,6 +40,16 @@ enum ConnectorFactory {
         case "trello":
             return TrelloConnector(
                 sourceID: config.id, apiKey: settings["apiKey"] ?? "")
+        case "buffer":
+            let fields = ConnectorCatalog.descriptor(for: "buffer")?.fields ?? []
+            func bufferToggle(_ key: String) -> Bool {
+                fields.first { $0.key == key }?.boolValue(in: settings) ?? true
+            }
+            return BufferConnector(
+                sourceID: config.id,
+                organizationID: settings["organization"] ?? "",
+                comments: bufferToggle("comments"),
+                mentions: bufferToggle("mentions"))
         #if !APP_STORE
         case "local":
             return LocalConnector(sourceID: config.id)

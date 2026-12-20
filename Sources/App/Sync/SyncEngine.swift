@@ -131,9 +131,19 @@ actor SyncEngine {
             try await connector.uncomplete(
                 externalID: target.externalID, payload: target.payload)
         }
+        // A dismissal that was written through is reversed too, where the
+        // source can (`.undoesDone`). `writeThrough` skips sources without it.
+        let dismissed = targets.filter {
+            reasons[$0.uid] == Store.DoneReason.user && !$0.externalID.isEmpty
+        }
+        await writeThrough(dismissed, capability: .undoesDone) {
+            connector, target in
+            try await connector.unmarkDone(
+                externalID: target.externalID, payload: target.payload)
+        }
         // Rows that were merely dismissed still moved, so the queue has to
         // hear about it even when nothing was written anywhere.
-        if completed.isEmpty { notify(sourceID: "") }
+        if completed.isEmpty && dismissed.isEmpty { notify(sourceID: "") }
     }
 
     /// Runs one write-through per target, grouped so each source's outcome is
@@ -221,6 +231,15 @@ actor SyncEngine {
             connector.capabilities.contains(.completesTask) {
             do {
                 try await connector.uncomplete(
+                    externalID: externalID, payload: payload)
+            } catch {
+                failure = String(describing: error)
+            }
+        } else if reason == Store.DoneReason.user, !externalID.isEmpty,
+            let connector = connectors[sourceID],
+            connector.capabilities.contains(.undoesDone) {
+            do {
+                try await connector.unmarkDone(
                     externalID: externalID, payload: payload)
             } catch {
                 failure = String(describing: error)
