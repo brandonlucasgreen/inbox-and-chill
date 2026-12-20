@@ -106,10 +106,12 @@ actor BufferConnector: Connector {
                         from: $0.node, type: type, channels: channels,
                         postTexts: postTexts)
                 }
+                if !Self.snapshotCompletes(after: connection.pageInfo, on: page) {
+                    complete = false
+                }
                 guard connection.pageInfo.hasNextPage,
                     let cursor = connection.pageInfo.endCursor
                 else { break }
-                if page == BufferAPI.maxPages - 1 { complete = false }
                 after = cursor
             }
         }
@@ -118,6 +120,24 @@ actor BufferConnector: Connector {
     }
 
     func snapshotWasComplete() async -> Bool { snapshotComplete }
+
+    /// Whether a fetched page leaves the snapshot complete, or cuts it.
+    ///
+    /// The only safe end is Buffer saying there is nothing more **and**
+    /// handing back the cursor that proves it. `hasNextPage` alone is
+    /// nothing: `endCursor` is optional on the wire, and an experimental
+    /// API can promise more while offering no way to ask for it. Treating
+    /// that as an ended snapshot would let `.remoteTruth` archive every
+    /// engagement past the cut as if the user had handled them in Buffer —
+    /// so only `hasNextPage == false` is an end, and running out of allowed
+    /// pages with more in reach cuts it too.
+    nonisolated static func snapshotCompletes(
+        after pageInfo: BufferAPI.PageInfo, on page: Int
+    ) -> Bool {
+        guard pageInfo.hasNextPage else { return true }
+        guard pageInfo.endCursor != nil else { return false }
+        return page < BufferAPI.maxPages - 1
+    }
 
     /// Labels only, so a failure costs the fold its channel name and not
     /// the source. The engagement query that follows is the one that

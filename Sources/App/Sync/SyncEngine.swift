@@ -20,6 +20,13 @@ actor SyncEngine {
     private var maintenanceTask: Task<Void, Never>?
     private let onChange: @Sendable (QueueChange) -> Void
 
+    /// Rows whose latest dismiss write-through failed, by uid. ⌘Z must not
+    /// send `unmarkDone` for a dismissal that never landed remotely — the
+    /// source would refuse it, and the refusal would read like the undo broke
+    /// something the dismissal never did. Cleared the next time a dismiss for
+    /// the row is attempted, so a failed one only silences its own undo.
+    private var failedDismissals: Set<String> = []
+
     init(store: Store, onChange: @escaping @Sendable (QueueChange) -> Void) {
         self.store = store
         self.onChange = onChange
@@ -132,9 +139,12 @@ actor SyncEngine {
                 externalID: target.externalID, payload: target.payload)
         }
         // A dismissal that was written through is reversed too, where the
-        // source can (`.undoesDone`). `writeThrough` skips sources without it.
+        // source can (`.undoesDone`). `writeThrough` skips sources without
+        // it, and a dismissal whose write-through never landed has nothing
+        // remote to restore, so it is left out here for the same reason.
         let dismissed = targets.filter {
             reasons[$0.uid] == Store.DoneReason.user && !$0.externalID.isEmpty
+                && !failedDismissals.contains($0.uid)
         }
         await writeThrough(dismissed, capability: .undoesDone) {
             connector, target in
@@ -163,8 +173,12 @@ actor SyncEngine {
             else { continue }
             do {
                 try await body(connector, target)
+                // `markDone` is the dismissal verb: whether it landed decides
+                // whether ⌘Z may send `unmarkDone` for the row.
+                if capability == .markDone { failedDismissals.remove(target.uid) }
             } catch {
                 failures[target.sourceID] = String(describing: error)
+                if capability == .markDone { failedDismissals.insert(target.uid) }
             }
         }
         for sourceID in touched {
@@ -179,8 +193,10 @@ actor SyncEngine {
             connector.capabilities.contains(.markDone) {
             do {
                 try await connector.markDone(externalID: externalID, payload: payload)
+                failedDismissals.remove(uid)
             } catch {
                 failure = String(describing: error)
+                failedDismissals.insert(uid)
             }
         }
         notify(sourceID: sourceID, writeThroughFailure: failure)
@@ -236,6 +252,10 @@ actor SyncEngine {
                 failure = String(describing: error)
             }
         } else if reason == Store.DoneReason.user, !externalID.isEmpty,
+            // A row whose dismissal write-through failed was never dismissed
+            // remotely, so there is nothing to undo — sending it anyway would
+            // earn a refusal that reads like the undo failed.
+            !failedDismissals.contains(uid),
             let connector = connectors[sourceID],
             connector.capabilities.contains(.undoesDone) {
             do {

@@ -306,6 +306,31 @@ struct BufferTests {
         #expect(data.engagementInboxByChannelIds.pageInfo.endCursor == "abc")
     }
 
+    // MARK: Pagination
+
+    /// The `.remoteTruth` invariant: a snapshot may claim complete only when
+    /// Buffer said the page ended **and** handed back the cursor that proves
+    /// it. `endCursor` is optional on the wire, so `hasNextPage` with nothing
+    /// to follow is a truncated page — calling it an end would archive every
+    /// row past the cut as if handled in Buffer.
+    @Test("A page that promises more but offers no cursor cuts the snapshot")
+    func paginationCompleteness() {
+        func page(_ hasNext: Bool, _ cursor: String?) -> BufferAPI.PageInfo {
+            .init(hasNextPage: hasNext, endCursor: cursor)
+        }
+        // A real end is complete, cursor present or not.
+        #expect(BufferConnector.snapshotCompletes(after: page(false, "c"), on: 0))
+        #expect(BufferConnector.snapshotCompletes(after: page(false, nil), on: 0))
+        // More pages in reach and a cursor to follow them with.
+        #expect(BufferConnector.snapshotCompletes(after: page(true, "c"), on: 0))
+        // The page allowance ran out while Buffer says there are more.
+        #expect(
+            !BufferConnector.snapshotCompletes(
+                after: page(true, "c"), on: BufferAPI.maxPages - 1))
+        // "More" with no cursor to ask for it: truncated, never an end.
+        #expect(!BufferConnector.snapshotCompletes(after: page(true, nil), on: 0))
+    }
+
     @Test("A transport failure never carries the request URL")
     func transportError() {
         let leaky = URLError(
@@ -367,30 +392,45 @@ struct UndoesDoneTests {
         nonisolated let sourceKind = "test"
         nonisolated let capabilities: ConnectorCapabilities
         private(set) var undone: [String] = []
+        /// When on, `E`'s write-through fails — the way Buffer refuses a
+        /// dismissal a teammate got to first, or the network dropped.
+        private var dismissFails = false
 
-        init(sourceID: String, capabilities: ConnectorCapabilities) {
+        init(
+            sourceID: String, capabilities: ConnectorCapabilities,
+            dismissFails: Bool = false
+        ) {
             self.sourceID = sourceID
             self.capabilities = capabilities
+            self.dismissFails = dismissFails
         }
         func fetch() async throws -> [RemoteItem] { [] }
         // Parks rather than returning, so the engine never restarts it.
         func run(emit: @escaping @Sendable (ConnectorEvent) -> Void) async {
             try? await Task.sleep(for: .seconds(3600))
         }
+        func markDone(externalID: String, payload: Data?) async throws {
+            if dismissFails { throw DismissRefused() }
+        }
         func unmarkDone(externalID: String, payload: Data?) async throws {
             undone.append(externalID)
         }
+        func failDismissals(_ on: Bool) { dismissFails = on }
     }
 
+    private struct DismissRefused: Error {}
+
     private func setUp(
-        capabilities: ConnectorCapabilities
+        capabilities: ConnectorCapabilities,
+        dismissFails: Bool = false
     ) async throws -> (SyncEngine, Store, Recorder) {
         let container = try ModelContainer(
             for: Item.self, SourceConfig.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let store = Store(modelContainer: container)
         let engine = SyncEngine(store: store, onChange: { _ in })
-        let recorder = Recorder(sourceID: "s", capabilities: capabilities)
+        let recorder = Recorder(
+            sourceID: "s", capabilities: capabilities, dismissFails: dismissFails)
         await engine.register(recorder)
         _ = try await store.reconcile(
             snapshot: [RemoteItem(externalID: "e1", kind: "k", title: "T", occurredAt: .now)],
@@ -417,6 +457,39 @@ struct UndoesDoneTests {
         await engine.undoDone(uid: "test:e1", sourceID: "s", externalID: "e1")
         await engine.undoDone(batch: [.init(uid: "test:e1", sourceID: "s", externalID: "e1")])
         #expect(await recorder.undone.isEmpty)
+        await engine.unregisterAll()
+    }
+
+    /// A dismissal whose write-through failed was never dismissed remotely, so
+    /// ⌘Z has nothing to undo — sending `unmarkDone` anyway earns Buffer's
+    /// "has since been replied to" refusal for an action that never happened.
+    @Test func undoAfterAFailedDismissDoesNotWriteThrough() async throws {
+        let (engine, _, recorder) = try await setUp(
+            capabilities: [.push, .markDone, .undoesDone], dismissFails: true)
+        await engine.markDone(uid: "test:e1", sourceID: "s", externalID: "e1", payload: nil)
+        await engine.undoDone(uid: "test:e1", sourceID: "s", externalID: "e1")
+        #expect(await recorder.undone.isEmpty)
+
+        // The batch path (topics, multi-select) honours the same record.
+        await engine.markDone(uid: "test:e1", sourceID: "s", externalID: "e1", payload: nil)
+        await engine.undoDone(batch: [.init(uid: "test:e1", sourceID: "s", externalID: "e1")])
+        #expect(await recorder.undone.isEmpty)
+        await engine.unregisterAll()
+    }
+
+    @Test func aSuccessfulDismissClearsAFailedOne() async throws {
+        let (engine, _, recorder) = try await setUp(
+            capabilities: [.push, .markDone, .undoesDone], dismissFails: true)
+        await engine.markDone(uid: "test:e1", sourceID: "s", externalID: "e1", payload: nil)
+        await engine.undoDone(uid: "test:e1", sourceID: "s", externalID: "e1")
+        #expect(await recorder.undone.isEmpty)
+
+        // The next dismiss is attempted fresh: one failure must not silence
+        // a later undo whose write-through landed.
+        await recorder.failDismissals(false)
+        await engine.markDone(uid: "test:e1", sourceID: "s", externalID: "e1", payload: nil)
+        await engine.undoDone(uid: "test:e1", sourceID: "s", externalID: "e1")
+        #expect(await recorder.undone == ["e1"])
         await engine.unregisterAll()
     }
 }
