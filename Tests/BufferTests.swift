@@ -151,8 +151,8 @@ struct BufferTests {
     @Test("A missing URL, author or timestamp degrades the row, not the poll")
     func degradesGracefully() throws {
         let bare = BufferAPI.Engagement(
-            typename: "Comment", id: "x", publicUrl: "", postId: "p-gone",
-            status: "unreplied")
+            typename: "Comment", id: "x", publicUrl: "", status: "unreplied",
+            postId: "p-gone")
         let item = try #require(
             BufferAPI.item(from: bare, type: .comment, channels: [:], postTexts: [:]))
         #expect(item.url == nil)
