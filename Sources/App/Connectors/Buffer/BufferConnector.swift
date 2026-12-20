@@ -24,6 +24,13 @@ import Foundation
 /// - **Mentions are high-signal, comments never.**
 /// - **Comments fold by post, mentions by channel.**
 ///
+/// **A personal API key, never OAuth, and not by choice.** Buffer's auth
+/// guide says app clients "can't request `engagements:read` or
+/// `engagements:write`. The Engagement API needs a personal API key."
+/// (checked 2026-12-20). Its OAuth redirects must also be HTTPS, even on
+/// localhost. Full verdict in PLAN §6.9; recheck there before offering
+/// "Sign in with Buffer".
+///
 /// Rate limits are worth knowing: engagement reads are capped at 100 a
 /// minute per organization, and the plan allowance (150 per 15 minutes on
 /// Free) is shared with every other app using the key. Two kinds at one
