@@ -119,6 +119,14 @@ enum BufferAPI {
         return variables
     }
 
+    /// The same shape the inbox takes, because posts are filtered by their
+    /// engagements' properties. The date key is `start` here where the inbox
+    /// takes `from` — the two inputs declare different filter types, and both
+    /// variable sets were coerced against the live schema (graphql-js
+    /// `getVariableValues`) before a key existed. This call is best-effort
+    /// (`try?` in `postTexts`), so a wrong key would only ever show as folds
+    /// reading "Post on <channel>"; if every fold reads that way, check this
+    /// key against `PostsWithEngagementsInput` before suspecting scopes.
     static func postsVariables(
         organizationID: String, after: String?, now: Date
     ) -> [String: Any] {
@@ -190,7 +198,9 @@ enum BufferAPI {
         var publishedAt: String?
         var createdAt: String?
         var isOwnEngagement: Bool = false
-        var status: String = "unreplied"
+        /// nil when absent — an unknown status is dropped, never assumed
+        /// to be waiting on you (see `item`).
+        var status: String?
         var serviceType: String = ""
         var contentType: String?
         var author: Author?
@@ -209,9 +219,9 @@ enum BufferAPI {
         init(
             typename: String, id: String, channelId: String = "",
             text: String? = nil, publicUrl: String? = nil,
-            publishedAt: String? = nil, serviceType: String = "",
-            author: Author? = nil, postId: String? = nil,
-            mentionType: String? = nil
+            publishedAt: String? = nil, status: String? = nil,
+            serviceType: String = "", author: Author? = nil,
+            postId: String? = nil, mentionType: String? = nil
         ) {
             self.typename = typename
             self.id = id
@@ -219,6 +229,7 @@ enum BufferAPI {
             self.text = text
             self.publicUrl = publicUrl
             self.publishedAt = publishedAt
+            self.status = status
             self.serviceType = serviceType
             self.author = author
             self.postId = postId
@@ -236,7 +247,7 @@ enum BufferAPI {
             createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
             isOwnEngagement =
                 try c.decodeIfPresent(Bool.self, forKey: .isOwnEngagement) ?? false
-            status = try c.decodeIfPresent(String.self, forKey: .status) ?? "unreplied"
+            status = try c.decodeIfPresent(String.self, forKey: .status)
             serviceType = try c.decodeIfPresent(String.self, forKey: .serviceType) ?? ""
             contentType = try c.decodeIfPresent(String.self, forKey: .contentType)
             author = try c.decodeIfPresent(Author.self, forKey: .author)
@@ -320,7 +331,9 @@ enum BufferAPI {
     /// (which always read `unreplied`, per the schema) and anything already
     /// handled. The query filters on status; this is the second gate, because
     /// the filter's behaviour on a mention thread's context items is not
-    /// something introspection can show.
+    /// something introspection can show. A node without a `status` decodes
+    /// nil and drops too: defaulting absent to `unreplied` would let a shape
+    /// change feed already-handled items back into the queue.
     static func item(
         from node: Engagement, type: EngagementType,
         channels: [String: Channel], postTexts: [String: String]

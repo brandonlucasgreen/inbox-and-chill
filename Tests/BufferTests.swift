@@ -108,6 +108,16 @@ struct BufferTests {
         }
     }
 
+    @Test("A missing status stays out of the queue too, not just a named one")
+    func missingStatusIsDropped() throws {
+        let bare = #"""
+            {"__typename":"Comment","id":"c-9","channelId":"ch1","postId":"p-1"}
+            """#
+        let decoded = try node(bare)
+        #expect(decoded.status == nil)
+        #expect(BufferAPI.item(from: decoded, type: .comment, channels: [:], postTexts: [:]) == nil)
+    }
+
     @Test("Mention titles name where the mention was, with the right article")
     func mentionTitles() {
         #expect(
@@ -141,7 +151,8 @@ struct BufferTests {
     @Test("A missing URL, author or timestamp degrades the row, not the poll")
     func degradesGracefully() throws {
         let bare = BufferAPI.Engagement(
-            typename: "Comment", id: "x", publicUrl: "", postId: "p-gone")
+            typename: "Comment", id: "x", publicUrl: "", postId: "p-gone",
+            status: "unreplied")
         let item = try #require(
             BufferAPI.item(from: bare, type: .comment, channels: [:], postTexts: [:]))
         #expect(item.url == nil)
@@ -199,6 +210,26 @@ struct BufferTests {
         // No cursor on the first page, rather than an explicit null.
         #expect(
             BufferAPI.inboxVariables(organizationID: "o", type: .mention, after: nil, now: now)["after"]
+                == nil)
+    }
+
+    @Test("The posts query mirrors the inbox's shape for the fold labels")
+    func postsVariables() throws {
+        let now = try #require(ISO8601Timestamp.date(from: "2026-12-20T12:00:00.000Z"))
+        let variables = BufferAPI.postsVariables(
+            organizationID: "org", after: "cursor", now: now)
+        let input = try #require(variables["input"] as? [String: Any])
+        #expect(input["organizationId"] as? String == "org")
+        #expect(input["engagementType"] as? String == "comment")
+        let filters = try #require(input["filters"] as? [String: Any])
+        #expect(filters["status"] as? String == "unreplied")
+        let range = try #require(filters["publishedAt"] as? [String: Any])
+        // `start`, not the inbox's `from` — see the comment on `postsVariables`.
+        #expect(range["start"] as? String == "2026-11-20T12:00:00.000Z")
+        #expect(variables["after"] as? String == "cursor")
+        // No cursor on the first page, rather than an explicit null.
+        #expect(
+            BufferAPI.postsVariables(organizationID: "o", after: nil, now: now)["after"]
                 == nil)
     }
 
