@@ -44,7 +44,7 @@ struct SourceEditorSheet: View {
         let initialKind =
             existing?.kind
             ?? initialKind.flatMap { ConnectorCatalog.descriptor(for: $0)?.id }
-            ?? ConnectorCatalog.all.first!.id
+            ?? ConnectorCatalog.offered.first!.id
         _selectedKindID = State(initialValue: initialKind)
         _name = State(
             initialValue: existing?.displayName
@@ -76,7 +76,7 @@ struct SourceEditorSheet: View {
                 Section {
                     if existing == nil {
                         Picker("Kind", selection: $selectedKindID) {
-                            ForEach(ConnectorCatalog.all) { kind in
+                            ForEach(ConnectorCatalog.offered) { kind in
                                 Label(kind.displayName, symbol: kind.systemImage)
                                     .tag(kind.id)
                                     .disabled(

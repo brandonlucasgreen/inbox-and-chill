@@ -584,6 +584,15 @@ source picked by `BufferOrganizationPicker` (also the token check), 30-day
 window, mentions high-signal and comments never, comments fold by post and
 mentions by channel.
 
+**Merged hidden** (Brandon, 2026-12-21): the API is still experimental, so
+the kind is `isExperimental` and `ConnectorCatalog.offered` drops it from
+the add-source picker and the welcome roster unless
+`defaults write lol.bgreen.inboxandchill showExperimentalSources -bool YES`.
+Releases are unblocked and ship no trace of it; the README does not list it.
+**Making it public is: delete `isExperimental: true` and add Buffer back
+to the README's source list** — `bufferIsHiddenUntilItsAPIIsPublic` pins
+the hidden state, so expect that test to change in the same commit.
+
 Three things that look like oversights and are not:
 
 - **`.undoesDone` is new and opt-in.** Before it, ⌘Z after `E` never wrote

@@ -129,6 +129,12 @@ spec, so treat your first hour with it as the real test.
 
 ## Buffer
 
+**Not offered in the app yet.** Buffer's Engagements API is still
+experimental, so the source is hidden from Settings › Sources until it is
+public. To try it anyway:
+`defaults write lol.bgreen.inboxandchill showExperimentalSources -bool YES`,
+then reopen Settings.
+
 Buffer's Engagements API is the queue: unreplied **comments** on your posts and
 **mentions** of your channels, from the last 30 days, for one Buffer
 organization. Comments fold under the post they're on; mentions fold by

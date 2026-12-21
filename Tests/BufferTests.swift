@@ -401,6 +401,21 @@ struct SourceSymbolTests {
         }
     }
 
+    /// Merged before Buffer's API is public (2026-12-21). Delete this test
+    /// in the commit that drops `isExperimental` from the Buffer descriptor.
+    @Test func bufferIsHiddenUntilItsAPIIsPublic() {
+        let hidden = ConnectorCatalog.offered(showExperimental: false).map(\.id)
+        let shown = ConnectorCatalog.offered(showExperimental: true).map(\.id)
+        #expect(!hidden.contains("buffer"))
+        #expect(shown.contains("buffer"))
+        #expect(!FirstRun.sourceRoster(
+            from: ConnectorCatalog.offered(showExperimental: false)).contains("Buffer"))
+        // Hiding must not orphan a source someone already added.
+        #expect(ConnectorCatalog.descriptor(for: "buffer") != nil)
+        // Buffer is the only experimental kind; everything else is offered.
+        #expect(Set(ConnectorCatalog.all.map(\.id)).subtracting(hidden) == ["buffer"])
+    }
+
     @Test func bufferUsesItsOwnMark() {
         #expect(ConnectorCatalog.descriptor(for: "buffer")?.systemImage == "buffer")
         #expect(SourceSymbol.custom.contains("buffer"))

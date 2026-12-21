@@ -2,7 +2,7 @@
 
 **MIT licensed** — free to use, build, fork, and ship. See [LICENSE](LICENSE).
 
-A native macOS menu bar app that pulls the things that actually need you out of Linear, GitHub, GitLab, Slack, Trello, Buffer, Sentry, Apple Mail, Apple Reminders, Todoist, Asana, ntfy, any JSON feed, and your local coding agents (Claude Code, Codex, Gemini) into one queue — and then helps you empty it.
+A native macOS menu bar app that pulls the things that actually need you out of Linear, GitHub, GitLab, Slack, Trello, Sentry, Apple Mail, Apple Reminders, Todoist, Asana, ntfy, any JSON feed, and your local coding agents (Claude Code, Codex, Gemini) into one queue — and then helps you empty it.
 
 Inbox & Chill is a **triage queue, not a status mirror**. It doesn't try to be a client for any of these services — no composing Slack messages, no editing Linear issues. Items flow in, you act on them (open, done, snooze, pin, archive), and the queue goes to zero. The moment an item needs real work, it deep-links you into the app that owns it. The menu bar is the primary surface: click the icon (or hit a global hotkey) and a panel drops down with everything waiting for you, grouped by source.
 
@@ -17,7 +17,6 @@ Every source is added in Settings › Sources; nothing is pre-configured. Two ne
 - GitLab — your To-Do list (assigned, mentioned, approvals, broken pipelines), marked done in GitLab when you clear it
 - Slack — mentions, DMs and keyword watches via Socket Mode, plus an emoji-reaction "save for later"
 - Trello — your notification feed (mentions, cards you're added to, due dates), marked read in Trello when you clear it
-- Buffer — unreplied comments and mentions across your social channels, dismissed in Buffer's shared inbox when you clear them
 - Sentry — the For Review tab, with resolving opt-in because it's team-visible
 - Apple Mail — flagged or unread messages from every account Mail has, Gmail included; no token, one permission prompt
 - Apple Reminders — what's due today or overdue, plus any lists you pick; no token
