@@ -301,7 +301,7 @@ enum ConnectorCatalog {
             grouping: .init(noun: "board", defaultOn: true)),
         .init(
             id: "buffer", displayName: "Buffer",
-            systemImage: "bubble.left.and.bubble.right",
+            systemImage: "buffer",  // custom symbol: Assets.xcassets/buffer.symbolset
             fields: [
                 .init(
                     key: "token", label: "API Key", isSecret: true,

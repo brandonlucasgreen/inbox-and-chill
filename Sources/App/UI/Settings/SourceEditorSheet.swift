@@ -77,7 +77,7 @@ struct SourceEditorSheet: View {
                     if existing == nil {
                         Picker("Kind", selection: $selectedKindID) {
                             ForEach(ConnectorCatalog.all) { kind in
-                                Label(kind.displayName, systemImage: kind.systemImage)
+                                Label(kind.displayName, symbol: kind.systemImage)
                                     .tag(kind.id)
                                     .disabled(
                                         !kind.allowsMultiple
@@ -99,7 +99,7 @@ struct SourceEditorSheet: View {
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
                         LabeledContent("Kind") {
-                            Label(descriptor.displayName, systemImage: descriptor.systemImage)
+                            Label(descriptor.displayName, symbol: descriptor.systemImage)
                                 .foregroundStyle(.secondary)
                         }
                     }

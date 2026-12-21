@@ -85,7 +85,7 @@ struct FilterBar: View {
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Image(systemName: systemImage).font(.system(size: 11))
+                Image(symbol: systemImage).font(.system(size: 11))
                 Text(label).font(.system(size: 12))
                 if count > 0 {
                     Text("\(count)")

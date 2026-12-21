@@ -130,7 +130,7 @@ private struct SourceRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: descriptor?.systemImage ?? "questionmark.circle")
+            Image(symbol: descriptor?.systemImage ?? "questionmark.circle")
                 .font(.system(size: 15))
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 1) {

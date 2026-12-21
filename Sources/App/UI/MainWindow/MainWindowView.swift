@@ -75,7 +75,7 @@ struct MainWindowView: View {
     ) -> some View {
         Label(
             target.title(in: sources),
-            systemImage: target.systemImage(in: sources))
+            symbol: target.systemImage(in: sources))
             .badge(count)
             .help(target.help)
             .tag(target)
@@ -111,7 +111,7 @@ struct MainWindowView: View {
         Table(rows, selection: $selection, sortOrder: $sortOrder) {
             TableColumn("Source", value: \.sourceKind) { item in
                 let source = index.display(for: item)
-                Label(source.name, systemImage: source.systemImage)
+                Label(source.name, symbol: source.systemImage)
                     .help(source.name)
             }
             .width(min: 96, ideal: 150)

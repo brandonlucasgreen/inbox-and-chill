@@ -106,7 +106,7 @@ struct MainWindowCommands: Commands {
         Divider()
         ForEach(actions?.scopes ?? []) { choice in
             Toggle(isOn: scopeBinding(choice.scope)) {
-                Label(choice.title, systemImage: choice.systemImage)
+                Label(choice.title, symbol: choice.systemImage)
             }
             .keyboardShortcut(shortcut(for: choice))
             .disabled(actions == nil)

@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SwiftData
 import Testing
@@ -384,6 +385,28 @@ struct BufferTests {
 
 /// ⌘Z after `E` reverses the dismissal remotely — only for a source that
 /// declares `.undoesDone`, and only for a row the user dismissed.
+/// A source icon is an SF Symbol name or a custom symbol in the asset
+/// catalog, and a name that is neither draws *nothing* — no warning, no
+/// placeholder. Buffer's mark was the first custom one.
+@Suite("Source icons resolve")
+struct SourceSymbolTests {
+    @Test func everyKindsIconResolves() {
+        for kind in ConnectorCatalog.all {
+            let name = kind.systemImage
+            let image: NSImage? =
+                SourceSymbol.custom.contains(name)
+                ? NSImage(symbolName: name, bundle: .main, variableValue: 0)
+                : NSImage(systemSymbolName: name, accessibilityDescription: nil)
+            #expect(image != nil, "\(kind.id)'s icon \"\(name)\" does not resolve")
+        }
+    }
+
+    @Test func bufferUsesItsOwnMark() {
+        #expect(ConnectorCatalog.descriptor(for: "buffer")?.systemImage == "buffer")
+        #expect(SourceSymbol.custom.contains("buffer"))
+    }
+}
+
 @Suite("Undo writes through for .undoesDone")
 @MainActor
 struct UndoesDoneTests {
