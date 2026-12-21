@@ -448,12 +448,33 @@ struct UndoesDoneTests {
             try? await Task.sleep(for: .seconds(3600))
         }
         func markDone(externalID: String, payload: Data?) async throws {
+            events.append("dismiss-start")
+            if isHolding {
+                await withCheckedContinuation { gate = $0 }
+            }
+            events.append("dismiss-end")
             if dismissFails { throw DismissRefused() }
         }
         func unmarkDone(externalID: String, payload: Data?) async throws {
+            events.append("undo")
             undone.append(externalID)
         }
         func failDismissals(_ on: Bool) { dismissFails = on }
+
+        /// Order of write-throughs as the source saw them.
+        private(set) var events: [String] = []
+        /// When on, a dismissal parks mid-request until `release` — the
+        /// window in which ⌘Z can arrive while `dismissEngagement` is
+        /// still on the wire.
+        private var isHolding = false
+        private var gate: CheckedContinuation<Void, Never>?
+        func hold() { isHolding = true }
+        var isParked: Bool { gate != nil }
+        func release() {
+            isHolding = false
+            gate?.resume()
+            gate = nil
+        }
     }
 
     private struct DismissRefused: Error {}
@@ -511,6 +532,50 @@ struct UndoesDoneTests {
         // The batch path (topics, multi-select) honours the same record.
         await engine.markDone(uid: "test:e1", sourceID: "s", externalID: "e1", payload: nil)
         await engine.undoDone(batch: [.init(uid: "test:e1", sourceID: "s", externalID: "e1")])
+        #expect(await recorder.undone.isEmpty)
+        await engine.unregisterAll()
+    }
+
+    /// ⌘Z straight after E: the undo must wait for the dismissal still on
+    /// the wire. Racing it sends `undismissEngagement` first — refused, since
+    /// nothing is dismissed yet — and then the dismissal lands, leaving the
+    /// row active here and dismissed in Buffer until the next poll archives
+    /// it. Found in review, 2026-12-21.
+    @Test func undoWaitsForADismissStillInFlight() async throws {
+        let (engine, _, recorder) = try await setUp(
+            capabilities: [.push, .markDone, .undoesDone])
+        await recorder.hold()
+        let dismiss = Task {
+            await engine.markDone(uid: "test:e1", sourceID: "s", externalID: "e1", payload: nil)
+        }
+        while !(await recorder.isParked) { await Task.yield() }
+        let undo = Task {
+            await engine.undoDone(uid: "test:e1", sourceID: "s", externalID: "e1")
+        }
+        // Long enough for an undo that does not wait to reach the source.
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(await recorder.events == ["dismiss-start"])
+        await recorder.release()
+        await dismiss.value
+        await undo.value
+        #expect(await recorder.events == ["dismiss-start", "dismiss-end", "undo"])
+        await engine.unregisterAll()
+    }
+
+    /// The same wait, when the dismissal in flight then fails: the undo must
+    /// see the failure and send nothing. The batch paths share the record.
+    @Test func undoOfAFailingInFlightDismissSendsNothing() async throws {
+        let (engine, _, recorder) = try await setUp(
+            capabilities: [.push, .markDone, .undoesDone], dismissFails: true)
+        await recorder.hold()
+        let target = SyncEngine.Target(uid: "test:e1", sourceID: "s", externalID: "e1")
+        let dismiss = Task { await engine.markDone(batch: [target]) }
+        while !(await recorder.isParked) { await Task.yield() }
+        let undo = Task { await engine.undoDone(batch: [target]) }
+        try await Task.sleep(for: .milliseconds(200))
+        await recorder.release()
+        await dismiss.value
+        await undo.value
         #expect(await recorder.undone.isEmpty)
         await engine.unregisterAll()
     }

@@ -27,6 +27,15 @@ actor SyncEngine {
     /// the row is attempted, so a failed one only silences its own undo.
     private var failedDismissals: Set<String> = []
 
+    /// Dismiss write-throughs still on the wire, by uid. ⌘Z awaits the row's
+    /// entry before reading `failedDismissals`: the engine is an actor, so
+    /// an undo can run while `markDone` is suspended on the network, and
+    /// without the wait it would send `unmarkDone` *before* the dismissal it
+    /// reverses — refused, and then overtaken, leaving the row active here
+    /// and dismissed remotely (found in review, 2026-12-21). Only dismissals
+    /// are tracked: they are the only write `.undoesDone` reverses.
+    private var dismissalsInFlight: [String: Task<Void, Never>] = [:]
+
     init(store: Store, onChange: @escaping @Sendable (QueueChange) -> Void) {
         self.store = store
         self.onChange = onChange
@@ -91,9 +100,37 @@ actor SyncEngine {
     func markDone(batch targets: [Target]) async {
         guard !targets.isEmpty else { return }
         try? await store.markDone(uids: targets.map(\.uid))
+        await trackingDismissal(of: targets.map(\.uid)) {
+            await self.dismissRemotely(targets)
+        }
+    }
+
+    private func dismissRemotely(_ targets: [Target]) async {
         await writeThrough(targets, capability: .markDone) { connector, target in
             try await connector.markDone(
                 externalID: target.externalID, payload: target.payload)
+        }
+    }
+
+    /// Runs a dismissal as the in-flight one for `uids` (see
+    /// `dismissalsInFlight`) and returns when it has finished.
+    private func trackingDismissal(
+        of uids: [String], _ body: @escaping @Sendable () async -> Void
+    ) async {
+        let task = Task { await body() }
+        for uid in uids { dismissalsInFlight[uid] = task }
+        await task.value
+        // A later dismissal of the same row may have replaced this entry.
+        for uid in uids where dismissalsInFlight[uid] == task {
+            dismissalsInFlight[uid] = nil
+        }
+    }
+
+    /// Waits out any dismissal of these rows still on the wire, so what
+    /// `failedDismissals` says about them is final.
+    private func settleDismissals(of uids: [String]) async {
+        for uid in uids {
+            if let task = dismissalsInFlight[uid] { await task.value }
         }
     }
 
@@ -141,7 +178,9 @@ actor SyncEngine {
         // A dismissal that was written through is reversed too, where the
         // source can (`.undoesDone`). `writeThrough` skips sources without
         // it, and a dismissal whose write-through never landed has nothing
-        // remote to restore, so it is left out here for the same reason.
+        // remote to restore, so it is left out here for the same reason —
+        // once any dismissal still in flight has said whether it landed.
+        await settleDismissals(of: targets.map(\.uid))
         let dismissed = targets.filter {
             reasons[$0.uid] == Store.DoneReason.user && !$0.externalID.isEmpty
                 && !failedDismissals.contains($0.uid)
@@ -188,6 +227,15 @@ actor SyncEngine {
 
     func markDone(uid: String, sourceID: String, externalID: String, payload: Data?) async {
         try? await store.markDone(uid: uid)
+        await trackingDismissal(of: [uid]) {
+            await self.dismissRemotely(
+                uid: uid, sourceID: sourceID, externalID: externalID, payload: payload)
+        }
+    }
+
+    private func dismissRemotely(
+        uid: String, sourceID: String, externalID: String, payload: Data?
+    ) async {
         var failure: String?
         if let connector = connectors[sourceID],
             connector.capabilities.contains(.markDone) {
@@ -241,6 +289,9 @@ actor SyncEngine {
         uid: String, sourceID: String, externalID: String = "", payload: Data? = nil
     ) async {
         let reason = try? await store.undoDone(uid: uid)
+        // The row is back in the queue already; the write-through waits for
+        // any dismissal of it still on the wire (`dismissalsInFlight`).
+        await settleDismissals(of: [uid])
         var failure: String?
         if reason == Store.DoneReason.completed, !externalID.isEmpty,
             let connector = connectors[sourceID],
