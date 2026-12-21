@@ -115,7 +115,7 @@ struct TopicRowView: View {
         HStack(spacing: 4) {
             ForEach(topic.sources.prefix(Self.visibleChips)) { source in
                 HStack(spacing: 3) {
-                    Image(systemName: source.systemImage)
+                    Image(symbol: source.systemImage)
                         .font(.system(size: 9))
                     Text(source.name)
                         .font(.system(size: 10))

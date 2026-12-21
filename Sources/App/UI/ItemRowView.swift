@@ -115,7 +115,7 @@ struct ItemRowView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top, spacing: 8) {
                 marker
-                Image(systemName: display.systemImage)
+                Image(symbol: display.systemImage)
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
                     .frame(width: 20)

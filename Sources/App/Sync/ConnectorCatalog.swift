@@ -47,6 +47,13 @@ struct ConnectorKindDescriptor: Sendable, Identifiable {
     var id: String  // kind string used in SourceConfig.kind
     var displayName: String
     var systemImage: String
+    /// Built and merged, but not offered: absent from the add-source picker
+    /// and the welcome roster unless `ConnectorCatalog.experimentalDefaultsKey`
+    /// is set. For a source whose provider API is not public yet (Buffer,
+    /// 2026-12-21) — merging keeps the branch from drifting, and this keeps
+    /// the next release from shipping it. A source that already exists keeps
+    /// working either way: `descriptor(for:)` still finds the kind.
+    var isExperimental: Bool = false
     var fields: [Field]
     /// False when a second source of this kind would just be a duplicate
     /// view of the same underlying account — a Mac has exactly one Mail.app
@@ -152,6 +159,20 @@ enum ConnectorCatalog {
     /// docs/app-store-plan.md has the audit behind both.
     static let all: [ConnectorKindDescriptor] =
         inboxKinds + mailKinds + todoAndFeedKinds + localKinds
+
+    /// `defaults write lol.bgreen.inboxandchill showExperimentalSources -bool YES`
+    static let experimentalDefaultsKey = "showExperimentalSources"
+
+    /// The kinds a person may add: `all`, minus experimental kinds unless the
+    /// hidden setting is on. Anything that *offers* a kind reads this; anything
+    /// that *looks up* an existing source's kind keeps using `descriptor(for:)`.
+    static var offered: [ConnectorKindDescriptor] {
+        offered(showExperimental: UserDefaults.standard.bool(forKey: experimentalDefaultsKey))
+    }
+
+    nonisolated static func offered(showExperimental: Bool) -> [ConnectorKindDescriptor] {
+        showExperimental ? all : all.filter { !$0.isExperimental }
+    }
 
     /// One checkbox per value of Linear's own `NotificationCategory` enum,
     /// all on, keyed `cat.<rawValue>`.
@@ -299,6 +320,33 @@ enum ConnectorCatalog {
             setupURL: "https://trello.com/apps/admin",
             sourceNote: "Your Trello **notifications** are this queue — mentions, cards you're added to, due dates. Marking a row done marks it read there too.",
             grouping: .init(noun: "board", defaultOn: true)),
+        .init(
+            id: "buffer", displayName: "Buffer",
+            systemImage: "buffer",  // custom symbol: Assets.xcassets/buffer.symbolset
+            isExperimental: true,  // Buffer's Engagements API is still experimental
+            fields: [
+                .init(
+                    key: "token", label: "API Key", isSecret: true,
+                    help: ""),
+                .init(
+                    key: "organization", label: "Organization", isSecret: false,
+                    help: ""),
+                .init(
+                    key: "comments", label: "Comments", isSecret: false,
+                    help: "Replies to your posts.",
+                    isToggle: true, defaultOn: true),
+                .init(
+                    key: "mentions", label: "Mentions", isSecret: false,
+                    help: "Posts that tag one of your channels.",
+                    isToggle: true, defaultOn: true),
+            ],
+            setupSteps: [
+                "In Buffer, open Settings → **API** and create a key with the **engagements** scopes.",
+                "Paste it below, then pick the organization to watch.",
+            ],
+            setupURL: "https://publish.buffer.com/settings/api",
+            sourceNote: "Unreplied comments and mentions from the last 30 days. **E** dismisses one in Buffer — for your whole team — and a reply sent from Buffer clears the row here.",
+            grouping: .init(noun: "post", defaultOn: true)),
         .init(
             id: "slack", displayName: "Slack", systemImage: "number",
             fields: [

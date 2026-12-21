@@ -74,6 +74,17 @@ struct ConnectorCapabilities: OptionSet, Sendable {
     /// declaring both would be saying dismissal and completion are the same
     /// gesture, which for a task they are not.
     static let completesTask = ConnectorCapabilities(rawValue: 1 << 6)
+    /// ⌘Z after `E` reverses the dismissal in the remote service too, via
+    /// `unmarkDone`.
+    ///
+    /// Without it, undoing `E` on a `.remoteTruth` source only half works:
+    /// the row comes back locally, but the source still reads it as handled,
+    /// so the next snapshot leaves it out and archives it again. Most sources
+    /// cannot help that — Trello and Linear have no "mark unread" worth
+    /// trusting — so this is opt-in. Buffer declares it because
+    /// `undismissEngagement` is the exact inverse of the dismiss `E` sent
+    /// (Brandon, 2026-12-20).
+    static let undoesDone = ConnectorCapabilities(rawValue: 1 << 7)
 }
 
 /// Events a push connector can emit between full snapshots.
@@ -120,6 +131,10 @@ protocol Connector: Actor {
     /// without it undo restores the queue row while leaving the task ticked
     /// off in the service, which is an undo that silently only half works.
     func uncomplete(externalID: String, payload: Data?) async throws
+    /// Reverse a `markDone` write-through, for ⌘Z. Only called when
+    /// `.undoesDone` is declared, and only for a row the *user* dismissed —
+    /// never one the source cleared itself.
+    func unmarkDone(externalID: String, payload: Data?) async throws
     /// Start a push connection, delivering events via `emit`. Runs until
     /// cancelled. Default implementation returns immediately (poll-only).
     func run(emit: @escaping @Sendable (ConnectorEvent) -> Void) async
@@ -151,6 +166,7 @@ extension Connector {
     func snooze(externalID: String, until: Date, payload: Data?) async throws {}
     func complete(externalID: String, payload: Data?) async throws {}
     func uncomplete(externalID: String, payload: Data?) async throws {}
+    func unmarkDone(externalID: String, payload: Data?) async throws {}
     func run(emit: @escaping @Sendable (ConnectorEvent) -> Void) async {}
     func context(externalID: String, payload: Data?) async throws -> ItemContext? { nil }
 }

@@ -44,7 +44,7 @@ struct SourceEditorSheet: View {
         let initialKind =
             existing?.kind
             ?? initialKind.flatMap { ConnectorCatalog.descriptor(for: $0)?.id }
-            ?? ConnectorCatalog.all.first!.id
+            ?? ConnectorCatalog.offered.first!.id
         _selectedKindID = State(initialValue: initialKind)
         _name = State(
             initialValue: existing?.displayName
@@ -76,8 +76,8 @@ struct SourceEditorSheet: View {
                 Section {
                     if existing == nil {
                         Picker("Kind", selection: $selectedKindID) {
-                            ForEach(ConnectorCatalog.all) { kind in
-                                Label(kind.displayName, systemImage: kind.systemImage)
+                            ForEach(ConnectorCatalog.offered) { kind in
+                                Label(kind.displayName, symbol: kind.systemImage)
                                     .tag(kind.id)
                                     .disabled(
                                         !kind.allowsMultiple
@@ -99,7 +99,7 @@ struct SourceEditorSheet: View {
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
                         LabeledContent("Kind") {
-                            Label(descriptor.displayName, systemImage: descriptor.systemImage)
+                            Label(descriptor.displayName, symbol: descriptor.systemImage)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -377,6 +377,16 @@ struct SourceEditorSheet: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+            }
+        } else if descriptor.id == "buffer", field.key == "organization" {
+            // A choice among the key's real organizations — an id nobody
+            // could type — and, like the project pickers, the token check.
+            VStack(alignment: .leading, spacing: 4) {
+                Text(field.label)
+                BufferOrganizationPicker(
+                    value: binding,
+                    typedToken: fieldValues["token"] ?? "",
+                    sourceID: existing?.id)
             }
         } else if descriptor.id == "reminders", field.key == "lists" {
             // Checkboxes over the real list names instead of a text field: the

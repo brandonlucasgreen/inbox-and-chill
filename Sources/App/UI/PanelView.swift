@@ -1191,7 +1191,7 @@ struct PanelSectionHeader: View {
                     .rotationEffect(.degrees(disclosureExpanded ? 90 : 0))
                     .foregroundStyle(.secondary)
             }
-            Image(systemName: systemImage)
+            Image(symbol: systemImage)
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
             Text(title)

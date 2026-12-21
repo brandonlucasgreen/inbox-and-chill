@@ -123,7 +123,7 @@ private struct ArchiveRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: display.systemImage)
+            Image(symbol: display.systemImage)
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .frame(width: 16)
